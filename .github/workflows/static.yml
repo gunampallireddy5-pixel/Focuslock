@@ -1,0 +1,65 @@
+import os, textwrap, zipfile
+
+root = "/mnt/data/FocusLock"
+wf = os.path.join(root, ".github", "workflows")
+os.makedirs(wf, exist_ok=True)
+workflow = """
+name: Build FocusLock APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        run: gradle --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FocusLock-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+"""
+with open(os.path.join(wf, "android-build.yml"), "w", encoding="utf-8") as f:
+    f.write(textwrap.dedent(workflow).strip() + "\n")
+
+readme = os.path.join(root, "README.md")
+with open(readme, "a", encoding="utf-8") as f:
+    f.write("""
+ 
+## Build an APK using only a phone (GitHub Actions)
+1. Sign in to GitHub in Chrome and create a new repository.
+2. Upload the contents of this project ZIP to the repository. Make sure the `.github/workflows/android-build.yml` file is included. If your phone's file picker hides dot-folders, create the workflow file in GitHub's web editor at that exact path.
+3. Open the repository's **Actions** tab.
+4. Select **Build FocusLock APK**, tap **Run workflow**, and wait for the build to finish.
+5. Open the completed workflow run, scroll to **Artifacts**, and download `FocusLock-debug-apk`.
+6. Extract the artifact ZIP and tap `app-debug.apk` to install it. Android may ask you to allow Chrome or Files to install unknown apps; only proceed with the APK you built from this project.
+""")
+
+zip_path = "/mnt/data/FocusLock-Phone-Build.zip"
+with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
+    for base, dirs, filenames in os.walk(root):
+        for fn in filenames:
+            p = os.path.join(base, fn)
+            z.write(p, os.path.relpath(p, "/mnt/data"))
+print(zip_path)
